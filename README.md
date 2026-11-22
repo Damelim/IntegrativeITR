@@ -2,7 +2,7 @@
 
 The execution unit is **one setting × one condition**. Open that condition's `run.R` to run its selected methods. There is no root script that launches all conditions.
 
-The repository contains **Setting 1 (constant confounding)** and **Setting 2 (quadratic confounding)**, each with the baseline and seven perturbations. All 16 condition directories and their empty `output/` folders are provided. No simulation results are included.
+The repository contains **Setting 1 (constant confounding)** and **Setting 2 (quadratic confounding)**, each with the baseline, seven perturbations, and two additional sweeps: the confounding working basis (`c_B1`–`c_B4`) and the RCT sample size (`trial_400`, `trial_1200`, `trial_2400`). All 29 condition directories and their empty `output/` folders are provided. No simulation results are included.
 
 ## Quick start
 
@@ -60,7 +60,7 @@ Each `run.R` explicitly names its setting and condition. No other condition is e
 | `methods` | Methods to execute within the chosen condition; all seven by default |
 | `output_folder` | Folder name within each condition, `output` by default |
 
-The defaults give **7 fits and 1 figure per execution**, using seed **1001**. Set `replications <- 50L` to use seeds **1001:1050**, matching the paper's cluster study. That gives **350 fits and still 1 figure per condition**. Running all 16 condition files gives 112 fits at one replication or 5,600 fits at 50 replications.
+The defaults give **7 fits and 1 figure per execution**, using seed **1001**. Set `replications <- 50L` to use seeds **1001:1050**, matching the paper's cluster study. That gives **350 fits and still 1 figure per condition**. Running all 29 condition files gives 203 fits at one replication or 10,150 fits at 50 replications. The paper reports WY, IP, CC, and CC-DR for the two sweeps; set `methods <- c("WY", "IP", "CC", "CC_DRGO")` to run only these.
 
 The figure contains the true boundary, the observed target contrast, and the selected methods' fitted boundaries. It shows the start seed and each method's regret for that seed. Every seed contributes to the regret tables, but later seeds are not plotted.
 
@@ -92,7 +92,9 @@ integrative_itr/
 │   ├── strong_shift/
 │   ├── tau_underfit/
 │   ├── c_full/
-│   └── policy_full/
+│   ├── policy_full/
+│   ├── c_B1/ c_B2/ c_B3/ c_B4/   # Confounding-basis sweep
+│   └── trial_400/ trial_1200/ trial_2400/   # RCT-size sweep
 └── setting2/                    # Quadratic confounding
     ├── baseline/
     ├── target_large/
@@ -101,7 +103,9 @@ integrative_itr/
     ├── strong_shift/
     ├── tau_underfit/
     ├── c_full/
-    └── policy_full/
+    ├── policy_full/
+    ├── c_B1/ c_B3/ c_B4/        # c_B2 equals the baseline in Setting 2
+    └── trial_400/ trial_1200/ trial_2400/
 ```
 
 **Every condition directory contains its own `run.R` and empty `output/`.** The invisible `.gitkeep` file preserves an empty output directory in Git; it contains no results. The old `Codes/` directory, root `run.R`, and `papersetting0`–`papersetting15` directories are not used. Extract this ZIP into a fresh directory to avoid mixing the old and new layouts.
@@ -148,7 +152,7 @@ The checkpoint stores all per-seed regret records and only the start seed's poli
 
 ## Settings and perturbations
 
-Let $B_q(x)$ contain normalized products of Legendre polynomials with total degree at most $q$, including the intercept. Its dimension is $(q+1)(q+2)/2$. Write $d_D$, $d_\tau$, and $d_c$ for the policy, working treatment-effect, and working confounding basis dimensions.
+Let $B_q(x)$ contain normalized products of Legendre polynomials with total degree at most $q$, including the intercept. Its dimension is $(q+1)(q+2)/2$. As in the paper, $b$, $b_\tau$, and $b_c$ are the policy, working treatment-effect, and working confounding bases, with dimensions $d_D$, $d_\tau$, and $d_c$. In the code and in `settings.csv`, `b`, `p`, and `z` (for example `p_degree`, `z_degree`) denote $b$, $b_\tau$, and $b_c$.
 
 Both settings use $r^2=x_1^2+x_2^2$ and
 
@@ -182,8 +186,10 @@ Thus the observed target contrast is $\tau+c$, whereas the trial contrast is $\t
 | `tau_underfit` | Treatment-effect basis $B_2$: $d_\tau=6$ |
 | `c_full` | Confounding basis $B_6$: $d_c=28$ |
 | `policy_full` | Policy basis $B_7$: $d_D=36$ |
+| `c_B1`, `c_B2`, `c_B3`, `c_B4` | Confounding basis $B_1,\dots,B_4$: $d_c=3,6,10,15$; in Setting 2, $B_1$ does not contain $c$ |
+| `trial_400`, `trial_1200`, `trial_2400` | $n_1=400$, $1200$, $2400$ |
 
-Only the listed component changes. True functions remain fixed across perturbations. Marginal-outcome and arm-outcome nuisance regressions are **estimated using $B_6$, dimension 28, throughout**. They are not given the oracle linear basis for $\mu_s=x_1+x_2$. In `tau_underfit`, the working effect basis alone shrinks to dimension 6; nuisance bases remain dimension 28. In `policy_full`, only the policy basis expands to dimension 36. This matches the completed cluster study.
+Only the listed component changes. True functions remain fixed across perturbations. Marginal-outcome and arm-outcome nuisance regressions are **estimated with the working treatment-effect basis $b_\tau$** ($B_6$, dimension 28, in every condition except `tau_underfit`). They are not given the oracle linear basis for $\mu_s=x_1+x_2$. In `tau_underfit`, the working effect basis and the nuisance bases shrink to $B_2$ (dimension 6), so the outcome regressions inherit the treatment-effect approximation error, as in the paper. In `policy_full`, only the policy basis expands to dimension 36.
 
 ## Methods and numerical implementation
 
@@ -237,4 +243,4 @@ Re-running a condition with the same configuration reuses its completed fits. Ra
 
 A changed code/runtime/model fingerprint causes an explicit stop instead of mixing results. Choose a different `output_folder` in `setup.R` (for example, `output_v2`) or move that condition's old output directory before starting that experiment. Optimizer-start parallelism is part of this fingerprint.
 
-No paper simulation replications were run while preparing this revision. Validation includes R syntax checks and fixed-input numerical checks of the optimizer and evaluation path. In the checked cases, the optimized solver reproduces the previous version's coefficients, selected start, full convergence traces, and RNG state exactly, including retry and parallel-start cases. These checks do not establish an end-to-end runtime improvement for every paper condition.
+Validation: with `methods <- "WY"` and 50 replications, `setting1/tau_underfit` reproduces the paper's mean WY regret, 0.0226154 (seeds 1001–1050). Earlier validation included R syntax checks and fixed-input numerical checks of the optimizer and evaluation path. In the checked cases, the optimized solver reproduces the previous version's coefficients, selected start, full convergence traces, and RNG state exactly, including retry and parallel-start cases. These checks do not establish an end-to-end runtime improvement for every paper condition.

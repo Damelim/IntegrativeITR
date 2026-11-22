@@ -1,0 +1,9 @@
+# Internal resume data and R/compiler clutter
+**/output/checkpoint.rds
+*.o
+*.so
+*.dll
+.Rhistory
+.RData
+.Rproj.user/
+.DS_Store

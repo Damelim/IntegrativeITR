@@ -6,7 +6,8 @@ paper_setting_labels <- c(
 )
 paper_conditions <- c(
     "baseline", "target_large", "trial_large", "no_shift",
-    "strong_shift", "tau_underfit", "c_full", "policy_full"
+    "strong_shift", "tau_underfit", "c_full", "policy_full",
+    "c_B1", "c_B2", "c_B3", "c_B4", "trial_400", "trial_1200", "trial_2400"
 )
 paper_methods <- c("WY", "Target", "Pooled", "Wu2020", "IP", "CC", "CC_DRGO")
 
@@ -26,6 +27,15 @@ setting_specification <- function(setting, condition) {
     if (condition == "tau_underfit") effect_degree <- 2L
     if (condition == "c_full") confounding_degree <- 6L
     if (condition == "policy_full") policy_degree <- 7L
+    # Confounding working basis B_j (in Setting 2, B_1 does not contain c).
+    if (condition == "c_B1") confounding_degree <- 1L
+    if (condition == "c_B2") confounding_degree <- 2L
+    if (condition == "c_B3") confounding_degree <- 3L
+    if (condition == "c_B4") confounding_degree <- 4L
+    # RCT sample size.
+    if (condition == "trial_400") trial_size <- 400L
+    if (condition == "trial_1200") trial_size <- 1200L
+    if (condition == "trial_2400") trial_size <- 2400L
 
     basis_dimension <- function(degree) as.integer((degree + 1) * (degree + 2) / 2)
     data.frame(
@@ -34,7 +44,8 @@ setting_specification <- function(setting, condition) {
         b_degree = policy_degree, p_degree = effect_degree,
         z_degree = confounding_degree,
         d_D = basis_dimension(policy_degree), d_tau = basis_dimension(effect_degree),
-        d_c = basis_dimension(confounding_degree), d_mu = 28L, d_arm = 28L
+        d_c = basis_dimension(confounding_degree),
+        d_mu = basis_dimension(effect_degree), d_arm = basis_dimension(effect_degree)
     )
 }
 
@@ -120,8 +131,11 @@ make_model <- function(specification) {
     model$b <- basis_degree(specification$b_degree)
     model$p <- basis_degree(specification$p_degree)
     model$z <- basis_degree(specification$z_degree)
-    model$marginal_basis <- basis_degree(6L)
-    model$arm_basis <- basis_degree(6L)
+    # Arm means m_{s,a} and marginal means mu_s use the same basis as tau (p), so an
+    # approximation error in tau is also present in m and mu (tau = m_{1,1} - m_{1,0}).
+    # With p_degree = 6 (every condition except tau_underfit) this is the previous B6 basis.
+    model$marginal_basis <- basis_degree(specification$p_degree)
+    model$arm_basis <- basis_degree(specification$p_degree)
     model$variance_basis <- basis_degree(2L)
     model$sigma <- specification$sigma
     model
