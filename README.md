@@ -224,23 +224,3 @@ Progress messages identify the active condition, seed, method, and plotting stag
 Comparisons with older `github_full` runs need matching workloads. For example, old P0 used 4,000 target observations, 400 trial observations, and a 10-dimensional policy; the current baseline uses 8,000, 800, and 28 dimensions. Old test samples had 50,000 points; the paper uses 100,000. The supplied `github_full` optimizer also lacked the extended retries present in the paper implementation. Its `C_SCALE=2` and default seed 701 differ from this package's paper settings and seed 1001. These differences can change both runtime and results.
 
 This revision keeps all 11 starts, convergence tolerances, retries, random-forest sizes, sample sizes, and estimators. No full-paper speedup is claimed without a matching-workload benchmark.
-
-## Reproducibility and resuming
-
-For matching archived cluster results, `setting1` corresponds to the historical label `S3`, and `setting2` to `S4`. This is a label-only change; functions, dimensions, conditions, seeds, and estimators are unchanged. The paper and new output directories use the consecutive numbering.
-
-The default seed labels are the cluster study's replication indices. The original component-specific RNG offsets, fold seeds, random-forest seeds, basis column order, and optimizer starts are retained. Methods share generated data and test covariates within a case/seed. Separate RNG streams preserve paired comparisons when a sample size changes. Internally, the data object stores `seed + 1` and fitting adds its original offsets; do not add these offsets to `start_seed` yourself.
-
-From the repository root, run one condition with single-threaded numerical libraries:
-
-```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 Rscript setting1/baseline/run.R
-```
-
-R version, package versions, platform, numerical libraries, source hashes, and controls are recorded. Identical seeds do not guarantee bitwise-identical results across R/compiler/BLAS platforms. Use the recorded cluster environment when exact numerical comparisons are needed.
-
-Re-running a condition with the same configuration reuses its completed fits. Raising `replications` from 1 to 50 adds the remaining seeds. Failed or unresolved fits are retried. Changing the start seed redraws its boundaries and, when necessary, refits that seed to recover its policy coefficients. Existing regret records are retained in checkpoints; exported tables contain only that condition, the currently selected methods, and the requested seed range. Each condition has its own independent checkpoint.
-
-A changed code/runtime/model fingerprint causes an explicit stop instead of mixing results. Choose a different `output_folder` in `setup.R` (for example, `output_v2`) or move that condition's old output directory before starting that experiment. Optimizer-start parallelism is part of this fingerprint.
-
-Validation: with `methods <- "WY"` and 50 replications, `setting1/tau_underfit` reproduces the paper's mean WY regret, 0.0226154 (seeds 1001–1050). Earlier validation included R syntax checks and fixed-input numerical checks of the optimizer and evaluation path. In the checked cases, the optimized solver reproduces the previous version's coefficients, selected start, full convergence traces, and RNG state exactly, including retry and parallel-start cases. These checks do not establish an end-to-end runtime improvement for every paper condition.
