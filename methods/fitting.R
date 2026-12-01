@@ -41,7 +41,7 @@ make_fitter <- function(model, backend, cores) {
 
         training <- list(source = sample$trial, target = sample$target,
                          n1 = nrow(sample$trial), n0 = nrow(sample$target))
-        # Preserve the cluster study's fold and optimizer seed offsets.
+        # Fold and optimizer seeds are fixed offsets of the replication seed.
         fit_seed <- 1000L + sample$seed
         arguments <- list(data = training, n_starts = number_of_starts,
                           max_dc = 200L, seed = fit_seed)

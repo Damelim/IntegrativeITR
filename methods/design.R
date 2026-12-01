@@ -7,24 +7,26 @@ paper_setting_labels <- c(
 paper_conditions <- c(
     "baseline", "target_large", "trial_large", "no_shift",
     "strong_shift", "tau_underfit", "c_full", "policy_full",
-    "c_B1", "c_B2", "c_B3", "c_B4", "trial_400", "trial_1200", "trial_2400"
+    "tau_underfit_B4", "c_B1", "c_B2", "c_B3", "c_B4", "trial_400", "trial_800", "trial_1600"
 )
 paper_methods <- c("WY", "Target", "Pooled", "Wu2020", "IP", "CC", "CC_DRGO")
 
 setting_specification <- function(setting, condition) {
     stopifnot(setting %in% paper_settings, condition %in% paper_conditions)
     policy_degree <- 6L
-    effect_degree <- 6L
+    effect_degree <- 12L
     confounding_degree <- if (setting == "setting1") 0L else 2L
     target_size <- 8000L
-    trial_size <- 800L
+    trial_size <- 1200L
     shift <- 0.75
 
     if (condition == "target_large") target_size <- 16000L
-    if (condition == "trial_large") trial_size <- 1600L
+    if (condition == "trial_large") trial_size <- 2400L
     if (condition == "no_shift") shift <- 0
     if (condition == "strong_shift") shift <- 2
-    if (condition == "tau_underfit") effect_degree <- 2L
+    if (condition == "tau_underfit") effect_degree <- 6L
+    # A coarser treatment-effect basis; mu_s and m_{s,a} use the same basis.
+    if (condition == "tau_underfit_B4") effect_degree <- 4L
     if (condition == "c_full") confounding_degree <- 6L
     if (condition == "policy_full") policy_degree <- 7L
     # Confounding working basis B_j (in Setting 2, B_1 does not contain c).
@@ -34,8 +36,8 @@ setting_specification <- function(setting, condition) {
     if (condition == "c_B4") confounding_degree <- 4L
     # RCT sample size.
     if (condition == "trial_400") trial_size <- 400L
-    if (condition == "trial_1200") trial_size <- 1200L
-    if (condition == "trial_2400") trial_size <- 2400L
+    if (condition == "trial_800") trial_size <- 800L
+    if (condition == "trial_1600") trial_size <- 1600L
 
     basis_dimension <- function(degree) as.integer((degree + 1) * (degree + 2) / 2)
     data.frame(
@@ -49,7 +51,6 @@ setting_specification <- function(setting, condition) {
     )
 }
 
-# Basis column order and arithmetic match the completed cluster study.
 
 basis_degree <- function(degree) {
     force(degree)
@@ -73,6 +74,14 @@ basis_degree <- function(degree) {
 raw_tau6 <- function(X) {
     r <- X$x1^2 + X$x2^2
     (r - 0.2) * (r - 0.65) * (r - 1.2)
+}
+
+# Degree-12 treatment effect: the sign rings of raw_tau6 (so 1{tau > 0} is in span(B_6)),
+# times a positive ripple q(r) = 1 + 0.8 T_3(r - 1), T_3(t) = 4t^3 - 3t, with q in [0.2, 1.8].
+raw_tau12 <- function(X) {
+    r <- X$x1^2 + X$x2^2
+    t <- r - 1
+    raw_tau6(X) * (1 + 0.8 * (4 * t^3 - 3 * t))
 }
 
 generate_cell <- function(spec, model, replication, ntest = 100000L) {
@@ -115,14 +124,14 @@ make_model <- function(specification) {
         x1 = seq(-1, 1, length.out = 601),
         x2 = seq(-1, 1, length.out = 601)
     )
-    effect_scale <- 1 / IQR(raw_tau6(calibration_grid))
+    effect_scale <- 1 / IQR(raw_tau12(calibration_grid))
     model <- list(
         example = data.frame(x1 = 0, x2 = 0),
         covariates = c("x1", "x2"),
         weight_formula = S ~ x1 + x2 + I(x1^2) + I(x1 * x2) + I(x2^2),
         marginal_mean_model = "full"
     )
-    model$tau <- function(X) effect_scale * raw_tau6(X)
+    model$tau <- function(X) effect_scale * raw_tau12(X)
     model$c <- if (specification$setting == "setting1") {
         function(X) rep(2, nrow(X))
     } else {
@@ -133,7 +142,7 @@ make_model <- function(specification) {
     model$z <- basis_degree(specification$z_degree)
     # Arm means m_{s,a} and marginal means mu_s use the same basis as tau (p), so an
     # approximation error in tau is also present in m and mu (tau = m_{1,1} - m_{1,0}).
-    # With p_degree = 6 (every condition except tau_underfit) this is the previous B6 basis.
+    # Here p_degree = 12 (B_12) in every condition except tau_underfit (B_6).
     model$marginal_basis <- basis_degree(specification$p_degree)
     model$arm_basis <- basis_degree(specification$p_degree)
     model$variance_basis <- basis_degree(2L)
@@ -152,7 +161,7 @@ make_plan <- function(settings, conditions) {
     plan
 }
 
-# The cluster generator uses the name 'perturbation' internally.
+# The data generator uses the name 'perturbation' for the condition.
 generate_data <- function(specification, model, seed) {
     generator_specification <- specification
     generator_specification$perturbation <- specification$condition

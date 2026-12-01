@@ -129,7 +129,7 @@ fit_and_evaluate <- function(sample, specification, model, method, seed, fitter,
         error = "", warnings = "", stringsAsFactors = FALSE
     )
     tryCatch(withCallingHandlers({
-        # Match the independent cluster job's RNG and cache state before each fit.
+        # Reset the RNG and the solver cache before each fit, so that every fit is reproducible on its own.
         rm(list = ls(.policy_cache$entries, all.names = TRUE), envir = .policy_cache$entries)
         set.seed(900000L + seed)
         fit_started <- proc.time()[["elapsed"]]

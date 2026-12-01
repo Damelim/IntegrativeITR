@@ -2,7 +2,7 @@
 # b: policy basis; p: effect basis; z: confounding basis.
 # Active score calculations are retained from the 50-replication study.
 # fitting.R supplies 11 starts and the current optimizer to every method.
-# Equal-size folds are randomized; their historical helper name is retained.
+# Folds have equal sizes and are assigned at random.
 
 make_method_kernel <- function(method, model) {
     make_basis <- model$p
